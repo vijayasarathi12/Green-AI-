@@ -1,0 +1,135 @@
+# ============================================================
+# STEP 1: INSTALL & IMPORT REQUIRED LIBRARIES
+# ============================================================
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+
+# ============================================================
+# STEP 2: UPLOAD DATASET FILES (Run this in Colab)
+# ============================================================
+from google.colab import files
+files.upload()   # Upload train.csv and test.csv
+
+# ============================================================
+# STEP 3: LOAD DATASETS
+# ============================================================
+train_df = pd.read_csv("train.csv")
+test_df = pd.read_csv("test.csv")
+
+print("Training data shape:", train_df.shape)
+print("Testing data shape:", test_df.shape)
+
+# ============================================================
+# STEP 4: DATA EXPLORATION
+# ============================================================
+print("\nSample training data:")
+print(train_df.head())
+
+print("\nDataset Info:")
+print(train_df.info())
+
+print("\nTarget class distribution:")
+print(train_df['loc_type'].value_counts())
+
+# ============================================================
+# STEP 5: FEATURE SELECTION
+# ============================================================
+X = train_df.drop(columns=['sample_id', 'loc_type'])
+y = train_df['loc_type']
+
+# ============================================================
+# STEP 6: LABEL ENCODING
+# ============================================================
+label_encoder = LabelEncoder()
+y_encoded = label_encoder.fit_transform(y)
+
+print("\nEncoded Classes:")
+print(label_encoder.classes_)
+
+# ============================================================
+# STEP 7: TRAIN-TEST SPLIT
+# ============================================================
+X_train, X_val, y_train, y_val = train_test_split(
+    X, y_encoded, test_size=0.2, random_state=42
+)
+
+# ============================================================
+# STEP 8: MODEL CREATION & TRAINING
+# ============================================================
+model = RandomForestClassifier(
+    n_estimators=200,
+    max_depth=None,
+    random_state=42,
+    n_jobs=-1
+)
+
+model.fit(X_train, y_train)
+
+# ============================================================
+# STEP 9: MODEL EVALUATION
+# ============================================================
+y_pred = model.predict(X_val)
+
+accuracy = accuracy_score(y_val, y_pred)
+print("\nModel Accuracy:", accuracy)
+
+print("\nClassification Report:")
+print(classification_report(y_val, y_pred, target_names=label_encoder.classes_))
+
+# ============================================================
+# STEP 10: CONFUSION MATRIX
+# ============================================================
+cm = confusion_matrix(y_val, y_pred)
+
+plt.figure(figsize=(8,6))
+sns.heatmap(
+    cm, annot=True, fmt='d', cmap='Blues',
+    xticklabels=label_encoder.classes_,
+    yticklabels=label_encoder.classes_
+)
+plt.xlabel("Predicted Label")
+plt.ylabel("True Label")
+plt.title("Confusion Matrix")
+plt.show()
+
+# ============================================================
+# STEP 11: FEATURE IMPORTANCE
+# ============================================================
+importance = pd.Series(
+    model.feature_importances_,
+    index=X.columns
+).sort_values(ascending=False)
+
+plt.figure(figsize=(10,5))
+importance.plot(kind='bar')
+plt.title("Feature Importance")
+plt.ylabel("Importance Score")
+plt.show()
+
+# ============================================================
+# STEP 12: TEST DATA PREDICTION
+# ============================================================
+X_test = test_df.drop(columns=['sample_id'])
+test_predictions = model.predict(X_test)
+
+test_labels = label_encoder.inverse_transform(test_predictions)
+
+# ============================================================
+# STEP 13: CREATE SUBMISSION FILE
+# ============================================================
+submission = pd.DataFrame({
+    "sample_id": test_df["sample_id"],
+    "loc_type": test_labels
+})
+
+submission.to_csv("submission.csv", index=False)
+
+print("\nsubmission.csv file created successfully!")
+print(submission.head())
